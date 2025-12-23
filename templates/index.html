@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Анализ геоактивности - Ряды Фурье</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .control-item label {
+            font-weight: 600;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        .control-item input {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .control-item input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .card-full {
+            grid-column: 1 / -1;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .data-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            margin-top: 15px;
+        }
+
+        #fourier-charts {
+            height: auto;
+        }
+
+        #fourier-charts > .chart-container {
+            height: 400px;
+        }
+
+        #map-chart {
+            height: 500px;
+        }
+
+        .location-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .info-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-box label {
+            display: block;
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-box value {
+            display: block;
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .accuracy-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-top: 5px;
+        }
+
+        .accuracy-badge.good {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .accuracy-badge.warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .accuracy-badge.bad {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌍 Анализ геоактивности</h1>
+            <p>Определение местоположения подземных толчков с использованием рядов Фурье</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <div class="control-item" style="align-self: flex-end;">
+                    <label style="margin-bottom: 6px;">Координаты (доп. фильтр)</label>
+                    <input type="checkbox" id="useCoords" style="height: 18px; width: 18px;" onchange="toggleCoordsFilter()">
+                </div>
+                <div id="coords-items" style="display: none; gap: 15px; flex-wrap: wrap; align-items: center;">
+                    <div class="control-item">
+                        <label>Широта (Latitude)</label>
+                        <input type="number" id="latitude" value="40.0" step="0.1">
+                    </div>
+                    <div class="control-item">
+                        <label>Долгота (Longitude)</label>
+                        <input type="number" id="longitude" value="-120.0" step="0.1">
+                    </div>
+                </div>
+                <div class="control-item">
+                    <label>Макс. магнитуда (фильтр)</label>
+                    <input type="number" id="magnitude" value="4.0" step="0.1" min="0.0" max="10.0">
+                </div>
+                <div class="control-item">
+                    <label>Часов назад</label>
+                    <input type="number" id="hours" value="24" step="1" min="1" max="168">
+                </div>
+                <div class="control-item">
+                    <label>Страна (фильтр)</label>
+                    <input type="text" id="country" placeholder="например, Japan">
+                </div>
+                <div class="control-item" style="align-self: flex-end;">
+                    <label style="margin-bottom: 6px;">Весь мир</label>
+                    <input type="checkbox" id="globalScope" style="height: 18px; width: 18px;">
+                </div>
+                <div class="control-item" style="align-self: flex-end;">
+                    <button class="btn" onclick="loadEarthquakes()">Загрузить данные</button>
+                </div>
+                <div class="control-item" style="align-self: flex-end;">
+                    <button class="btn" onclick="analyzeLatest()">Анализировать</button>
+                </div>
+                <div class="control-item" style="align-self: flex-end;">
+                    <button class="btn" onclick="startRealtime()">Режим реального времени</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="status"></div>
+
+        <div class="content-grid">
+            <div class="card">
+                <h2>📊 Исходные данные</h2>
+                <div id="earthquakes-list"></div>
+            </div>
+
+            <div class="card">
+                <h2>📍 Результаты локализации</h2>
+                <div id="location-results"></div>
+            </div>
+
+            <div class="card card-full">
+                <h2>📈 Анализ Фурье - Сигналы станций</h2>
+                <div id="fourier-charts" class="chart-container"></div>
+            </div>
+
+            <div class="card card-full">
+                <h2>🌐 Карта и визуализация</h2>
+                <div id="map-chart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let realtimeInterval = null;
+        let currentAnalysis = null;
+        let currentEarthquakes = [];
+
+        function toggleCoordsFilter() {
+            const useCoords = document.getElementById('useCoords').checked;
+            const coordsItems = document.getElementById('coords-items');
+            const globalScope = document.getElementById('globalScope');
+
+            coordsItems.style.display = useCoords ? 'flex' : 'none';
+
+            if (!useCoords) {
+                globalScope.checked = true;
+                globalScope.disabled = true;
+            } else {
+                globalScope.disabled = false;
+                if (globalScope.checked) {
+                    globalScope.checked = false;
+                }
+            }
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+
+        async function loadEarthquakes() {
+            const useCoords = document.getElementById('useCoords').checked;
+            const lat = useCoords ? parseFloat(document.getElementById('latitude').value) : null;
+            const lon = useCoords ? parseFloat(document.getElementById('longitude').value) : null;
+            const hours = parseInt(document.getElementById('hours').value);
+            const maxMag = parseFloat(document.getElementById('magnitude').value);
+            const country = (document.getElementById('country').value || '').trim();
+            const scope = useCoords
+                ? (document.getElementById('globalScope').checked ? 'global' : 'region')
+                : 'global';
+
+            showStatus('Загрузка данных о землетрясениях...', 'info');
+            
+            try {
+                const countryParam = country ? `&country=${encodeURIComponent(country)}` : '';
+                const maxMagParam = Number.isFinite(maxMag) ? `&max_mag=${encodeURIComponent(maxMag)}` : '';
+                let url = `/api/earthquakes?hours=${hours}&scope=${scope}${countryParam}${maxMagParam}`;
+                if (useCoords) {
+                    url += `&lat=${lat}&lon=${lon}`;
+                }
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success) {
+                    currentEarthquakes = data.earthquakes || [];
+                    displayEarthquakes(data.earthquakes);
+                    showStatus(`Загружено ${data.count} землетрясений`, 'success');
+                } else {
+                    showStatus('Ошибка: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showStatus('Ошибка при загрузке данных: ' + error.message, 'error');
+            }
+        }
+
+        function displayEarthquakes(earthquakes) {
+            const container = document.getElementById('earthquakes-list');
+            
+            if (earthquakes.length === 0) {
+                container.innerHTML = '<p>Землетрясения не найдены</p>';
+                return;
+            }
+
+            let html = '<table class="data-table"><thead><tr>';
+            html += '<th>Время</th><th>Магнитуда</th><th>Место</th><th>Координаты</th><th>Действие</th>';
+            html += '</tr></thead><tbody>';
+
+            earthquakes.forEach((eq, index) => {
+                const date = new Date(eq.time);
+                html += `<tr>`;
+                html += `<td>${date.toLocaleString('ru-RU')}</td>`;
+                html += `<td><strong>${eq.magnitude.toFixed(1)}</strong></td>`;
+                html += `<td>${eq.place || 'Не указано'}</td>`;
+                html += `<td>${eq.latitude.toFixed(4)}, ${eq.longitude.toFixed(4)}</td>`;
+                html += `<td><button class="btn" onclick="analyzeEarthquakeByIndex(${index})">Анализировать</button></td>`;
+                html += `</tr>`;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function analyzeEarthquakeByIndex(index) {
+            const eq = currentEarthquakes[index];
+            if (!eq) {
+                showStatus('Не удалось найти выбранное землетрясение', 'error');
+                return;
+            }
+            analyzeEarthquake(eq);
+        }
+
+        async function analyzeEarthquake(eqOrLat, lon, mag, time) {
+            showStatus('Выполнение анализа с использованием FFT...', 'info');
+
+            const eq = (typeof eqOrLat === 'object' && eqOrLat !== null) ? eqOrLat : {
+                latitude: eqOrLat,
+                longitude: lon,
+                magnitude: mag,
+                time: time
+            };
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        id: eq.id,
+                        latitude: eq.latitude,
+                        longitude: eq.longitude,
+                        magnitude: eq.magnitude,
+                        time: eq.time,
+                        place: eq.place,
+                        depth: eq.depth,
+                        url: eq.url,
+                        updated: eq.updated
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentAnalysis = data;
+                    displayAnalysisResults(data);
+                    showStatus('Анализ завершен успешно!', 'success');
+                } else {
+                    showStatus('Ошибка анализа: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showStatus('Ошибка при анализе: ' + error.message, 'error');
+            }
+        }
+
+        async function analyzeLatest() {
+            const useCoords = document.getElementById('useCoords').checked;
+            const lat = useCoords ? parseFloat(document.getElementById('latitude').value) : null;
+            const lon = useCoords ? parseFloat(document.getElementById('longitude').value) : null;
+            const mag = parseFloat(document.getElementById('magnitude').value);
+            const country = (document.getElementById('country').value || '').trim();
+            const scope = useCoords
+                ? (document.getElementById('globalScope').checked ? 'global' : 'region')
+                : 'global';
+
+            // Получаем последнее землетрясение
+            try {
+                const countryParam = country ? `&country=${encodeURIComponent(country)}` : '';
+                const maxMagParam = Number.isFinite(mag) ? `&max_mag=${encodeURIComponent(mag)}` : '';
+                let url = `/api/earthquakes?hours=24&scope=${scope}${countryParam}${maxMagParam}`;
+                if (useCoords) {
+                    url += `&lat=${lat}&lon=${lon}`;
+                }
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success && data.earthquakes.length > 0) {
+                    const latest = data.earthquakes[0];
+                    await analyzeEarthquake(latest);
+                } else {
+                    if (useCoords) {
+                        const now = Date.now();
+                        await analyzeEarthquake(lat, lon, mag, now);
+                    } else {
+                        showStatus('Землетрясения не найдены по выбранным фильтрам', 'error');
+                    }
+                }
+            } catch (error) {
+                showStatus('Ошибка: ' + error.message, 'error');
+            }
+        }
+
+        function displayAnalysisResults(data) {
+            // Отображаем результаты локализации
+            const locationDiv = document.getElementById('location-results');
+            const calcLoc = data.calculated_location;
+            const origLoc = data.original_location;
+            const accuracy = calcLoc.accuracy_km;
+            
+            const accuracyClass = accuracy <= 50 ? 'good' : (accuracy <= 100 ? 'warning' : 'bad');
+            const accuracyText = accuracy <= 50 ? 'Отлично' : (accuracy <= 100 ? 'Хорошо' : 'Требует улучшения');
+
+            let html = '<div class="location-info">';
+            html += `<div class="info-box">
+                <label>Исходное местоположение</label>
+                <value>${origLoc.latitude.toFixed(4)}, ${origLoc.longitude.toFixed(4)}</value>
+            </div>`;
+            html += `<div class="info-box">
+                <label>Вычисленное местоположение</label>
+                <value>${calcLoc.latitude.toFixed(4)}, ${calcLoc.longitude.toFixed(4)}</value>
+            </div>`;
+            html += `<div class="info-box">
+                <label>Точность</label>
+                <value>${accuracy.toFixed(2)} км</value>
+                <span class="accuracy-badge ${accuracyClass}">${accuracyText}</span>
+            </div>`;
+            html += `<div class="info-box">
+                <label>Станций использовано</label>
+                <value>${data.analysis.stations_used}</value>
+            </div>`;
+
+            if (data.event) {
+                const eventTime = data.event.time ? new Date(data.event.time).toLocaleString('ru-RU') : '';
+                html += `<div class="info-box">
+                    <label>Место</label>
+                    <value>${data.event.place || 'Не указано'}</value>
+                </div>`;
+                if (data.event.country) {
+                    html += `<div class="info-box">
+                        <label>Страна</label>
+                        <value>${data.event.country}</value>
+                    </div>`;
+                }
+                if (eventTime) {
+                    html += `<div class="info-box">
+                        <label>Время события</label>
+                        <value>${eventTime}</value>
+                    </div>`;
+                }
+                if (data.event.magnitude !== undefined && data.event.magnitude !== null) {
+                    html += `<div class="info-box">
+                        <label>Магнитуда</label>
+                        <value>${Number(data.event.magnitude).toFixed(1)}</value>
+                    </div>`;
+                }
+                if (data.event.depth !== undefined && data.event.depth !== null) {
+                    html += `<div class="info-box">
+                        <label>Глубина</label>
+                        <value>${Number(data.event.depth).toFixed(1)} км</value>
+                    </div>`;
+                }
+                if (data.event.url) {
+                    html += `<div class="info-box">
+                        <label>Источник</label>
+                        <value><a href="${data.event.url}" target="_blank" rel="noopener noreferrer">USGS</a></value>
+                    </div>`;
+                }
+            }
+
+            const usedStations = (data.stations || []).map(s => s.station_name || s.station_id || '').filter(Boolean);
+            if (usedStations.length) {
+                html += `<div class="info-box">
+                    <label>Использованные станции</label>
+                    <value>${usedStations.join('<br>')}</value>
+                </div>`;
+            }
+            html += '</div>';
+
+            locationDiv.innerHTML = html;
+
+            // Отображаем графики Фурье
+            displayFourierCharts(data.stations);
+
+            // Отображаем карту
+            displayMap(data);
+        }
+
+        function displayFourierCharts(stations) {
+            const chartsDiv = document.getElementById('fourier-charts');
+            chartsDiv.innerHTML = '';
+
+            stations.forEach((station, index) => {
+                const chartDiv = document.createElement('div');
+                chartDiv.id = `chart-${index}`;
+                chartDiv.className = 'chart-container';
+                chartsDiv.appendChild(chartDiv);
+
+                // График исходного сигнала
+                const signalTrace = {
+                    x: station.signal.map((_, i) => i / 100), // Время в секундах
+                    y: station.signal,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: `Сигнал ${station.station_name}`,
+                    line: { color: `hsl(${index * 120}, 70%, 50%)` }
+                };
+
+                // График FFT
+                const fftTrace = {
+                    x: station.frequencies,
+                    y: station.fft_magnitude,
+                    type: 'scatter',
+                    mode: 'lines',
+                    name: `FFT ${station.station_name}`,
+                    line: { color: `hsl(${index * 120 + 60}, 70%, 50%)` },
+                    xaxis: 'x2',
+                    yaxis: 'y2'
+                };
+
+                const layout = {
+                    title: `${station.station_name} - Сигнал и FFT`,
+                    xaxis: { title: 'Время (сек)', domain: [0, 0.45] },
+                    yaxis: { title: 'Амплитуда сигнала' },
+                    xaxis2: { title: 'Частота (Гц)', domain: [0.55, 1] },
+                    yaxis2: { title: 'Амплитуда FFT', anchor: 'x2' },
+                    height: 400
+                };
+
+                Plotly.newPlot(chartDiv.id, [signalTrace, fftTrace], layout);
+            });
+        }
+
+        function displayMap(data) {
+            const mapDiv = document.getElementById('map-chart');
+            
+            const origLoc = data.original_location;
+            const calcLoc = data.calculated_location;
+            const stations = data.stations;
+
+            const traces = [];
+
+            const stationTrace = {
+                type: 'scattermapbox',
+                name: 'Сейсмические станции',
+                lat: stations.map(s => s.latitude),
+                lon: stations.map(s => s.longitude),
+                mode: 'markers',
+                marker: { size: 12, color: 'blue' },
+                text: stations.map(s => s.station_name),
+                hovertemplate: '<b>%{text}</b><br>%{lat:.4f}, %{lon:.4f}<extra></extra>'
+            };
+            traces.push(stationTrace);
+
+            const originalTrace = {
+                type: 'scattermapbox',
+                name: 'Исходное местоположение',
+                lat: [origLoc.latitude],
+                lon: [origLoc.longitude],
+                mode: 'markers',
+                marker: { size: 16, color: 'red' },
+                hovertemplate: 'Исходное: %{lat:.4f}, %{lon:.4f}<extra></extra>'
+            };
+            traces.push(originalTrace);
+
+            const calculatedTrace = {
+                type: 'scattermapbox',
+                name: 'Вычисленное местоположение',
+                lat: [calcLoc.latitude],
+                lon: [calcLoc.longitude],
+                mode: 'markers',
+                marker: { size: 16, color: 'green' },
+                hovertemplate: `Вычисленное: %{lat:.4f}, %{lon:.4f}<br>Точность: ${calcLoc.accuracy_km.toFixed(2)} км<extra></extra>`
+            };
+            traces.push(calculatedTrace);
+
+            stations.forEach(station => {
+                traces.push({
+                    type: 'scattermapbox',
+                    mode: 'lines',
+                    lat: [station.latitude, calcLoc.latitude],
+                    lon: [station.longitude, calcLoc.longitude],
+                    line: { color: 'rgba(128, 128, 128, 0.35)', width: 2, dash: 'dot' },
+                    showlegend: false,
+                    hoverinfo: 'skip'
+                });
+            });
+
+            const allLats = [...stations.map(s => s.latitude), origLoc.latitude, calcLoc.latitude];
+            const allLons = [...stations.map(s => s.longitude), origLoc.longitude, calcLoc.longitude];
+            const latMin = Math.min(...allLats);
+            const latMax = Math.max(...allLats);
+            const lonMin = Math.min(...allLons);
+            const lonMax = Math.max(...allLons);
+            const latRange = Math.max(0.0001, latMax - latMin);
+            const lonRange = Math.max(0.0001, lonMax - lonMin);
+            const range = Math.max(latRange, lonRange);
+            const zoom = range < 0.5 ? 8 : (range < 2 ? 6 : (range < 6 ? 5 : 3));
+
+            const layout = {
+                title: 'Карта локализации землетрясения',
+                height: 500,
+                margin: { t: 40, l: 0, r: 0, b: 0 },
+                mapbox: {
+                    style: 'open-street-map',
+                    center: {
+                        lat: (latMin + latMax) / 2,
+                        lon: (lonMin + lonMax) / 2
+                    },
+                    zoom: zoom
+                }
+            };
+
+            Plotly.newPlot(mapDiv, traces, layout, { responsive: true });
+        }
+
+        function startRealtime() {
+            if (realtimeInterval) {
+                clearInterval(realtimeInterval);
+                realtimeInterval = null;
+                showStatus('Режим реального времени остановлен', 'info');
+                return;
+            }
+
+            showStatus('Запуск режима реального времени...', 'info');
+            
+            const useCoords = document.getElementById('useCoords').checked;
+            const lat = useCoords ? parseFloat(document.getElementById('latitude').value) : null;
+            const lon = useCoords ? parseFloat(document.getElementById('longitude').value) : null;
+            const maxMag = parseFloat(document.getElementById('magnitude').value);
+            const country = (document.getElementById('country').value || '').trim();
+            const scope = useCoords
+                ? (document.getElementById('globalScope').checked ? 'global' : 'region')
+                : 'global';
+
+            realtimeInterval = setInterval(async () => {
+                try {
+                    const countryParam = country ? `&country=${encodeURIComponent(country)}` : '';
+                    const maxMagParam = Number.isFinite(maxMag) ? `&max_mag=${encodeURIComponent(maxMag)}` : '';
+                    let url = `/api/realtime?hours=1&scope=${scope}${countryParam}${maxMagParam}`;
+                    if (useCoords) {
+                        url += `&lat=${lat}&lon=${lon}`;
+                    }
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (data.success && data.latest_analysis) {
+                        currentAnalysis = {
+                            success: true,
+                            event: data.latest_analysis.event,
+                            original_location: {
+                                latitude: data.earthquakes[0]?.latitude || lat,
+                                longitude: data.earthquakes[0]?.longitude || lon
+                            },
+                            calculated_location: data.latest_analysis.calculated_location,
+                            stations: data.latest_analysis.stations,
+                            analysis: {
+                                stations_used: 3,
+                                accuracy_km: data.latest_analysis.calculated_location.accuracy_km,
+                                magnitude: data.latest_analysis.event?.magnitude
+                            }
+                        };
+                        displayAnalysisResults(currentAnalysis);
+                        showStatus('Данные обновлены', 'success');
+                    }
+                } catch (error) {
+                    console.error('Ошибка обновления:', error);
+                }
+            }, 60000); // Обновление каждую минуту
+
+            showStatus('Режим реального времени активен (обновление каждую минуту)', 'success');
+        }
+
+        // Загружаем данные при загрузке страницы
+        window.addEventListener('load', () => {
+            toggleCoordsFilter();
+            loadEarthquakes();
+        });
+    </script>
+</body>
+</html>
+
